@@ -179,6 +179,7 @@
     import { createBaseState, initApp } from './js/app.js';
     import { downloadBlob, dateStamp } from './js/chrome.js';
     import { setDisplayChannel } from './js/images.js';
+    import { updateExportButtonCount, animateCount } from './js/ui.js';
     import { ensureCellposeLoaded, runCellpose, cellposeSupported } from './js/cellpose.js';
 
     const state = createBaseState({
@@ -186,7 +187,11 @@
         // One image entry per file, keeping all channels together (see images.js).
         splitChannels: false,
         cellpose: { cytoChannel: 0, nucChannel: -1, diameter: 30 },
-        hasRun: false, // gates the export button until a segmentation exists
+        hasRun: false,
+        // Read by ui.js:updateExportButtonCount — Cellpose has nothing to export
+        // until a run produces instance labels, so the export button stays disabled
+        // (even with images loaded) until runCellpose flips this true.
+        canExport: false,
         // Repopulate the channel selectors when the image set changes.
         onImagesChanged: (s) => refreshChannelSelectors(s),
     });
@@ -239,8 +244,14 @@
 
         cyto.onchange = async () => {
             state.cellpose.cytoChannel = parseInt(cyto.value, 10);
-            // The displayed channel follows the cytoplasm selection.
+            // The displayed channel follows the cytoplasm selection. setDisplayChannel
+            // re-allocates each backend, which discards the prior segmentation — so the
+            // stale count and export must be invalidated too, forcing a re-Run.
             for (const img of state.images) await setDisplayChannel(img, Math.min(state.cellpose.cytoChannel, (img.channels?.length ?? 1) - 1));
+            state.hasRun = false;
+            state.canExport = false;
+            animateCount(0);
+            updateExportButtonCount(state);
         };
         nuc.onchange = () => {
             state.cellpose.nucChannel = parseInt(nuc.value, 10);
@@ -271,7 +282,8 @@
                     },
                 });
                 state.hasRun = true;
-                document.getElementById('btnExportAll').disabled = false;
+                state.canExport = true;
+                updateExportButtonCount(state);
                 progress.textContent = 'Done ✓';
                 setTimeout(() => { if (progress.textContent === 'Done ✓') progress.style.display = 'none'; }, 1500);
             } catch (err) {

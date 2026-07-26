@@ -67,10 +67,16 @@ function getWorker() {
         }
     };
     // A worker-level crash (e.g. WebGPU device lost) rejects everything outstanding.
+    // Tear the dead worker down completely — null _worker and clear _loaded — so the
+    // next call respawns a fresh one; otherwise ensureCellposeLoaded would short-circuit
+    // on _loaded and getWorker would hand back the crashed worker, and new segment posts
+    // would hang with no reply.
     _worker.onerror = (e) => {
         const err = new Error(e.message || 'Cellpose worker crashed');
         _loadWaiters?.reject(err); _loadWaiters = null;
         _loadPromise = null;
+        _loaded = false;
+        _worker = null;
         for (const p of _pending.values()) p.reject(err);
         _pending.clear();
     };
