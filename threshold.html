@@ -168,7 +168,9 @@
         classMarkersVisible: [true, true, true, true],
         threshold: { auto: true, value: 0.5, invert: false },
         // Re-threshold + recount whenever the image set changes (add/delete).
-        onImagesChanged: (s) => runThreshold(s),
+        // Debounced so a multi-file drop (addFiles awaits addImage per file, each
+        // firing this hook) coalesces into one pass over the set instead of O(n^2).
+        onImagesChanged: () => scheduleRethreshold(),
     });
 
     let _rethreshTimer = null;

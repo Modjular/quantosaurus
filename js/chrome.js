@@ -19,10 +19,13 @@ export function dateStamp() {
 /** Triggers a browser download of `blob` named `filename`. */
 export function downloadBlob(blob, filename) {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    link.href = url;
     link.download = filename;
     link.click();
-    URL.revokeObjectURL(link.href);
+    // Defer the revoke: some browsers begin reading the blob URL asynchronously
+    // after click(), so revoking synchronously can abort the download (0-byte file).
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /**

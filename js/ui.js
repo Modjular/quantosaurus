@@ -35,12 +35,19 @@ export function setTrainingIndicator(state, on) {
     }
 }
 
-/** Enables/labels the "Export Loaded Images" button by image count. @param {Object} state */
+/**
+ * Enables/labels the "Export Loaded Images" button by image count. An app whose
+ * export needs results that don't exist until a method runs (Cellpose: nothing
+ * to export before Run) sets `state.canExport = false` to keep the button
+ * disabled even with images loaded; it flips it true once results exist. The
+ * classifier/threshold leave it unset (always exportable once images load).
+ * @param {Object} state
+ */
 export function updateExportButtonCount(state) {
     const n   = state.images.length;
     const btn = document.getElementById('btnExportAll');
     if (btn) {
-        btn.disabled  = n === 0;
+        btn.disabled  = n === 0 || state.canExport === false;
         btn.innerText = n > 0 ? `Export Loaded Images (${n})` : 'Export Loaded Images';
     }
     // .ilp export is classifier-only; absent in the Threshold/Cellpose apps.
